@@ -80,7 +80,7 @@ button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
     <button id="all">Alle Lösungen zeigen</button>
     <button id="reset">↺ Neustart</button>
   </div>
-  <p class="hint">Gelb = Flugleiter/Turm (kommt vom Prüfer), blau = deine Meldung. Rückmeldung (Readback) nicht vergessen.</p>
+  <p class="hint">Gelb = Flugleiter/Turm (kommt vom Prüfer), blau = deine Meldung. Rückmeldung (Readback) nicht vergessen. Turmtexte sind zunächst verborgen: 🔊 wiederholt sie, „Text anzeigen“ blendet sie ein.</p>
 </div>
 </section>
 </main>
@@ -109,6 +109,9 @@ const wind=r=>{let d=(r*10+ri(-40,40)+360)%360;d=Math.round(d/10)*10;if(d===0)d=
 const windSp=w=>x(`Wind ${sp(String(w.d).padStart(3,'0'))} Grad, ${sp(w.k)} Knoten`,`wind ${sp(String(w.d).padStart(3,'0'))} degrees, ${sp(w.k)} knots`);
 const qn=q=>'QNH '+sp(q);
 
+const LET='ABCDEFGH'.split('');
+const pick=n=>{const a=[...LET],o=[];while(o.length<n)o.push(a.splice(ri(0,a.length-1),1)[0]);return o};
+const sub=(a,n)=>[...a].sort(()=>Math.random()-.5).slice(0,n);
 const F=()=>({atis:fq(),gnd:fq(),dlv:fq(),twr:fq(),app:fq()});
 function gen(){
   let a=rnd(AP),b;do{b=rnd(AP)}while(b===a);
@@ -117,17 +120,18 @@ function gen(){
    ia:rnd('ABCDEFG'.split('')),ib:rnd('ABCDEFG'.split('')),mp:rnd(MP),pos:rnd(VP),pob:ri(1,3),end:ri(2,4)+'h '+rnd(['00','15','30','45'])+'min',
    altV:rnd([2500,3000,3500,4500]),altI:rnd([5000,6000,7000]),alt2:rnd([3000,4000]),
    sq:`${ri(1,7)}${ri(0,7)}${ri(0,7)}${ri(0,7)}`,fA:F(),fB:F(),fi:fq(),em:rnd(EM),nm:ri(5,20)};
+  S.twA=pick(5);S.twB=pick(5);S.rA=sub(S.twA,ri(2,3));S.rB=sub(S.twB,2);
   rst();
 }
 function rst(){idx=0;shown={};res={};txt={};stopAuto();render()}
 function steps(){
   const s=S,A=s.a.n,B=s.b.n,fa=s.fA,fb=s.fB,fc='Delta Echo '+s.l.map(c=>PH[c]).join(' '),sh='Delta '+PH[s.l[1]]+' '+PH[s.l[2]];
   const ty=x(s.ty[1],s.ty[2]),P=(c,t)=>({w:'p',c,t}),T=t=>({w:'t',t}),pos=x(s.pos[0],s.pos[1]);
-  const Tw=n=>x(n+' Turm',n+' Tower'),Gd=n=>x(n+' Rollkontrolle',n+' Ground'),Dl=n=>n+' Delivery';
+  const via=r=>x('über ','via ')+r.map(c=>PH[c]).join(', '),Tw=n=>x(n+' Turm',n+' Tower'),Gd=n=>x(n+' Rollkontrolle',n+' Ground'),Dl=n=>n+' Delivery';
   const con=(st,id)=>[P(x('Erstkontakt: nur Stationsname und eigenes Rufzeichen','First contact: station name and own callsign only'),`${st}, ${id}.`),T(`${id}, ${st}, ${x('sprechen Sie','go ahead')}.`)];
   const taxi=(rwy,q,w,f)=>[
-   T(x(`${fc}, rollen Sie zum Rollhalt Piste ${rw(rwy)}, ${qn(q)}, am Rollhalt Turm ${frSp(f.twr)}.`,`${fc}, taxi to holding point runway ${rw(rwy)}, ${qn(q)}, tower ${frSp(f.twr)} at the holding point.`)),
-   P(x('Rollanweisung zurücklesen','Read back taxi instruction'),x(`Rolle zum Rollhalt Piste ${rw(rwy)}, ${qn(q)}, Turm ${frSp(f.twr)}, ${sh}.`,`Taxi to holding point runway ${rw(rwy)}, ${qn(q)}, tower ${frSp(f.twr)}, ${sh}.`))];
+   T(x(`${fc}, rollen Sie ${via(s.rA)} zum Rollhalt Piste ${rw(rwy)}, ${qn(q)}, am Rollhalt Turm ${frSp(f.twr)}.`,`${fc}, taxi ${via(s.rA)} to holding point runway ${rw(rwy)}, ${qn(q)}, tower ${frSp(f.twr)} at the holding point.`)),
+   P(x('Rollanweisung zurücklesen','Read back taxi instruction'),x(`Rolle ${via(s.rA)} zum Rollhalt Piste ${rw(rwy)}, ${qn(q)}, Turm ${frSp(f.twr)}, ${sh}.`,`Taxi ${via(s.rA)} to holding point runway ${rw(rwy)}, ${qn(q)}, tower ${frSp(f.twr)}, ${sh}.`))];
   const tko=(rwy,w)=>[
    P(x('Am Rollhalt: abflugbereit melden','At holding point: report ready'),x(`${sh}, Rollhalt Piste ${rw(rwy)}, abflugbereit.`,`${sh}, holding point runway ${rw(rwy)}, ready for departure.`)),
    T(x(`${sh}, ${windSp(w)}, Piste ${rw(rwy)}, Start frei.`,`${sh}, ${windSp(w)}, runway ${rw(rwy)}, cleared for take-off.`)),
@@ -160,8 +164,8 @@ function steps(){
   const land=[
    T(x(`${sh}, Nummer eins, ${windSp(s.wb)}, Piste ${rw(s.rb)}, Landung frei.`,`${sh}, number one, ${windSp(s.wb)}, runway ${rw(s.rb)}, cleared to land.`)),
    P(x('Landefreigabe zurücklesen','Read back landing clearance'),x(`Landung frei Piste ${rw(s.rb)}, ${sh}.`,`Cleared to land runway ${rw(s.rb)}, ${sh}.`)),
-   T(x(`${sh}, verlassen Sie die Piste, rollen Sie zum Vorfeld.`,`${sh}, vacate runway, taxi to the apron.`)),
-   P(x('Rollanweisung zurücklesen','Read back taxi instruction'),x(`Rolle zum Vorfeld, ${sh}.`,`Taxi to the apron, ${sh}.`))];
+   T(x(`${sh}, verlassen Sie die Piste, rollen Sie ${via(s.rB)} zum Vorfeld.`,`${sh}, vacate runway, taxi ${via(s.rB)} to the apron.`)),
+   P(x('Rollanweisung zurücklesen','Read back taxi instruction'),x(`Rolle ${via(s.rB)} zum Vorfeld, ${sh}.`,`Taxi ${via(s.rB)} to the apron, ${sh}.`))];
   if(rules==='vfr') return [...con(Tw(B),fc),
    P(x(`Meldung: Anflug (Meldepunkt ${m}, ${s.altV} ft)`,`Message: inbound (reporting point ${m}, ${s.altV} ft)`),x(`${ty}, ${fc}, VFR von ${A}, über Meldepunkt ${m}, ${altSp(s.altV)}, Information ${PH[s.ib]}, Landung.`,`${ty}, ${fc}, VFR from ${A}, over reporting point ${m}, ${altSp(s.altV)}, information ${PH[s.ib]}, inbound for landing.`)),
    T(x(`${fc}, Einflug in die Kontrollzone über ${m} genehmigt, Piste ${rw(s.rb)}, ${qn(s.qb)}, melden Sie Gegenanflug.`,`${fc}, enter control zone via ${m}, runway ${rw(s.rb)}, ${qn(s.qb)}, report downwind.`)),
@@ -175,11 +179,11 @@ function steps(){
    P(x('Anflugfreigabe zurücklesen','Read back approach clearance'),x(`ILS Piste ${rw(s.rb)} freigegeben, Turm ${frSp(fb.twr)}, ${sh}.`,`Cleared ILS runway ${rw(s.rb)}, Tower ${frSp(fb.twr)}, ${sh}.`)),
    ...con(Tw(B),sh),P(x('Meldung: Endanflug','Message: final'),x(`ILS Piste ${rw(s.rb)}, Endanflug.`,`ILS runway ${rw(s.rb)}, established.`)),...land];
 }
-function chart(ap,rwy,f,w,q,at,dep){
+function chart(ap,rwy,f,w,q,at,dep,tw){
   const mk=(n,px,py,an)=>`<path d="M${px} ${py-7}l7 12h-14z" fill="var(--ac)"/><text x="${px+(an==='end'?-11:11)}" y="${py+4}" text-anchor="${an||'start'}" font-size="11" fill="currentColor">${n}</text>`;
   const svg=`<svg viewBox="0 0 320 240" style="width:100%;max-width:340px;color:var(--tx)" role="img" aria-label="Flugplatzskizze ${ap.n}"><rect width="320" height="240" rx="10" fill="var(--bg)" stroke="var(--ln)"/><g stroke="var(--mute)" stroke-dasharray="3 4"><line x1="160" y1="26" x2="160" y2="214"/><line x1="40" y1="120" x2="280" y2="120"/></g><text x="160" y="16" text-anchor="middle" font-size="11" fill="currentColor">N ↑</text>${mk('November',160,38,'middle').replace('x="171"','x="171"')}${mk('Sierra',160,206,'middle')}${mk('Echo',278,120,'end')}${mk('Whiskey',42,120)}<g transform="translate(160 120) rotate(${rwy*10})"><rect x="-60" y="-52" width="50" height="104" fill="none" stroke="var(--ac)" stroke-dasharray="5 4"/><rect x="-4" y="-42" width="8" height="84" fill="var(--tx)"/><path d="M0 -50l6 9h-12z" fill="var(--tx)"/></g></svg>`;
   const R=(k,v)=>`<tr><td>${k}</td><td>${v}</td></tr>`;
-  const tb=`<table>${R('Flugplatz',ap.i+' '+ap.n)}${R('Platzhöhe','ca. '+ap.e+' ft')}${R('Pisten',ap.r.join(' / '))}${R('Piste in Betrieb',rwy+' (Platzrunde links)')}${R('Wind',w.d+'° / '+w.k+' kt')}${R('QNH',q+' hPa')}${R('ATIS ('+at+')',f.atis)}${R('Rollkontrolle',f.gnd)}${R('Turm',f.twr)}${rules==='ifr'?R('Delivery',f.dlv)+R(dep?'Radar':'Anflug',f.app):''}</table>`;
+  const tb=`<table>${R('Flugplatz',ap.i+' '+ap.n)}${R('Platzhöhe','ca. '+ap.e+' ft')}${R('Pisten',ap.r.join(' / '))}${R('Piste in Betrieb',rwy+' (Platzrunde links)')}${R('Rollwege',tw.map(c=>PH[c]).join(', '))}${R('Wind',w.d+'° / '+w.k+' kt')}${R('QNH',q+' hPa')}${R('ATIS ('+at+')',f.atis)}${R('Rollkontrolle',f.gnd)}${R('Turm',f.twr)}${rules==='ifr'?R('Delivery',f.dlv)+R(dep?'Radar':'Anflug',f.app):''}</table>`;
   return `<b>${dep?'Abflugplatz':'Anflugblatt'} ${ap.i}</b> <span class="hint">(schematisch zur Übung, nicht amtlich)</span><div class="ch" style="margin-top:8px">${svg}${tb}</div>`;
 }
 function render(){
@@ -196,22 +200,22 @@ function render(){
   document.getElementById('data').innerHTML=h;
   document.getElementById('spell').textContent=x('Buchstabiert: ','Spelled: ')+'Delta Echo '+s.l.map(c=>PH[c]).join(' ');
   const ch=document.getElementById('chart');
-  if(mode==='emg')ch.style.display='none';else{ch.style.display='';ch.innerHTML=dep?chart(s.a,s.ra,s.fA,s.wa,s.qa,PH[s.ia],1):chart(s.b,s.rb,s.fB,s.wb,s.qb,PH[s.ib],0)}
+  if(mode==='emg')ch.style.display='none';else{ch.style.display='';ch.innerHTML=dep?chart(s.a,s.ra,s.fA,s.wa,s.qa,PH[s.ia],1,s.twA):chart(s.b,s.rb,s.fB,s.wb,s.qb,PH[s.ib],0,s.twB)}
   const st=steps(),box=document.getElementById('steps');box.innerHTML='';
   st.slice(0,idx+1).forEach((q,i)=>{
     const d=document.createElement('div');d.className='step '+(q.w==='t'?'t':'pl');
     const bt=(t,fn)=>{const b=document.createElement('button');b.textContent=t;b.onclick=fn;d.appendChild(b)};
-    if(q.w==='t'){d.innerHTML=`<div class="who">${x('Turm / Station sagt','Tower / station says')}</div><div>${q.t}</div>`;bt('🔊 '+x('Anhören','Listen'),()=>speak(q.t))}
+    if(q.w==='t'){const vis=shown['t'+i]||shown.all;d.innerHTML=`<div class="who">${x('Turm / Station sagt','Tower / station says')}</div><div class="${vis?'':'hint'}">${vis?q.t:x('🔊 Nur Ton. Zum Mitlesen Text anzeigen.','🔊 Audio only. Show the text to read along.')}</div>`;bt('🔊 '+x('Wiederholen','Repeat'),()=>speak(q.t));if(!vis)bt('👁 '+x('Text anzeigen','Show text'),()=>{shown['t'+i]=1;render()})}
     else{d.innerHTML=`<div class="who">${x('Deine Meldung','Your transmission')}</div><div>${q.c}</div>`;
       if(shown[i]||shown.all){const p=document.createElement('div');p.className='sol';p.textContent=q.t;d.appendChild(p)}
       else bt(x('Lösung zeigen','Show answer'),()=>{shown[i]=1;render()});
-      bt('🎤 '+x('Sprechen','Speak'),()=>listen(i));
+      bt(rec&&recI===i?'⏹ '+x('Stopp','Stop'):'🎤 '+x('Sprechen','Speak'),()=>listen(i));
       const ta=document.createElement('textarea');ta.id='ta'+i;ta.rows=2;ta.placeholder=x('Hier tippen oder per Tastatur-Diktat sprechen, dann „Auswerten“','Type here or dictate with the keyboard, then tap Check');ta.style.cssText='display:block;width:100%;margin-top:8px;font:inherit;padding:8px;border-radius:8px;border:1px solid var(--ln);background:var(--card);color:var(--tx)';ta.value=txt[i]||'';ta.oninput=()=>{txt[i]=ta.value};d.appendChild(ta);
       bt('✔ '+x('Auswerten','Check'),()=>evalText(i));
       const r=document.createElement('div');r.className='res';r.id='res'+i;r.innerHTML=res[i]||'';d.appendChild(r)}
     box.appendChild(d)});
   if(idx>=st.length-1){const e=document.createElement('div');e.className='done';e.textContent='✔ '+x('Funkverkehr komplett.','Radio exchange complete.');box.appendChild(e)}
-  document.getElementById('next').disabled=idx>=st.length-1;
+  document.getElementById('next').disabled=idx>=st.length-1&&!auto;
   if(box.lastElementChild)box.lastElementChild.scrollIntoView({block:'nearest'});
 }
 /* Sprache */
@@ -225,24 +229,33 @@ function score(said,sol){const f=w=>ALI[w]||w,a=norm(said).map(f),b=norm(sol).ma
 const synth=window.speechSynthesis,SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 function speak(t,cb){
   if(!synth){cb&&cb();return}
-  synth.cancel();
+  synth.cancel();const id=++spk;
   let v=t.replace(/\bQNH\b/g,'Q N H').replace(/\bILS\b/g,'I L S');
   if(lang==='en')v=v.replace(/\bwun\b/g,'one').replace(/\btree\b/g,'three').replace(/\bfife\b/g,'five').replace(/\bniner\b/g,'nine').replace(/\bfower\b/g,'four').replace(/\btoo\b/g,'two');
   const u=new SpeechSynthesisUtterance(v);u.lang=lang==='de'?'de-DE':'en-GB';u.rate=.95;
-  if(cb){u.onend=cb;u.onerror=cb}
+  if(cb){u.onend=()=>{if(id===spk)cb()};u.onerror=u.onend}
   synth.speak(u);
 }
 function setRes(i,h){res[i]=h;const e=document.getElementById('res'+i);if(e)e.innerHTML=h}
-function listen(i,done){
-  const q=steps()[i];
+let spk=0,rec=null,heard='',base='',recI=-1;
+function stopRec(){if(rec){const r=rec;rec=null;r.onend=null;try{r.stop()}catch(e){}}}
+function finishRec(){
+  if(recI<0)return;const i=recI,q=steps()[i];stopRec();recI=-1;
+  if(!heard.trim()){res[i]=x('Nichts erkannt.','Nothing recognised.');return}
+  const sc=score(heard,q.t);shown[i]=1;
+  res[i]=`${x('Erkannt','Heard')}: „${heard.trim()}“<br><b>${sc.p}%</b> ${x('Treffer','match')}${sc.miss.length?' · '+x('fehlt','missing')+': '+sc.miss.slice(0,8).join(', '):' ✔'}`;
+}
+function listen(i){
+  if(rec){finishRec();render();return}
   if(!SR){setRes(i,x('Spracherkennung wird in diesem Browser nicht unterstützt (Chrome, Edge oder Safari verwenden).','Speech recognition is not supported in this browser (use Chrome, Edge or Safari).'));stopAuto();return}
-  const r=new SR();r.lang=lang==='de'?'de-DE':'en-GB';r.interimResults=false;
-  setRes(i,'🎙️ '+x('Ich höre zu …','Listening …'));
-  r.onresult=e=>{const tx=e.results[0][0].transcript,sc=score(tx,q.t);shown[i]=1;
-    res[i]=`${x('Erkannt','Heard')}: „${tx}“<br><b>${sc.p}%</b> ${x('Treffer','match')}${sc.miss.length?' · '+x('fehlt','missing')+': '+sc.miss.slice(0,8).join(', '):' ✔'}`;render();done&&done()};
-  r.onerror=e=>{setRes(i,x('Mikrofon/Erkennung nicht verfügbar','Microphone/recognition unavailable')+' ('+e.error+'). '+x('Nutze stattdessen das Textfeld unter der Meldung und das Diktat deiner Tastatur.','Use the text field below the message and your keyboard dictation instead.'));stopAuto()};
-  r.onnomatch=()=>setRes(i,x('Nichts erkannt, nochmal versuchen.','Nothing recognised, try again.'));
+  const r=new SR();r.lang=lang==='de'?'de-DE':'en-GB';r.continuous=true;r.interimResults=true;
+  heard='';base='';recI=i;rec=r;
+  r.onresult=e=>{let t='';for(let k=0;k<e.results.length;k++)t+=e.results[k][0].transcript+' ';heard=base+t;setRes(i,'🎙️ '+heard)};
+  r.onerror=e=>{if(e.error==='no-speech'||e.error==='aborted')return;stopRec();recI=-1;res[i]=x('Mikrofon/Erkennung nicht verfügbar','Microphone/recognition unavailable')+' ('+e.error+'). '+x('Nutze stattdessen das Textfeld unter der Meldung und das Diktat deiner Tastatur.','Use the text field below the message and your keyboard dictation instead.');stopAuto();render()};
+  r.onend=()=>{if(rec===r){base=heard+' ';try{r.start()}catch(e){}}};
+  res[i]='🎙️ '+x('Ich höre zu … „Weiter“ oder „Stopp“ tippen, wenn du fertig bist.','Listening … tap Next or Stop when you are done.');
   try{r.start()}catch(e){}
+  render();
 }
 function evalText(i){
   const el=document.getElementById('ta'+i),t=el?el.value:'';
@@ -251,25 +264,25 @@ function evalText(i){
   res[i]=`${x('Eingabe','Input')}: „${t}“<br><b>${sc.p}%</b> ${x('Treffer','match')}${sc.miss.length?' · '+x('fehlt','missing')+': '+sc.miss.slice(0,8).join(', '):' ✔'}`;render();
 }
 function advance(){
+  if(rec)finishRec();
+  if(idx>=steps().length-1){if(auto)stopAuto();render();return}
   idx++;render();const q=steps()[idx];
-  if(!auto)return;
-  if(idx>=steps().length-1&&q.w==='t'){speak(q.t,stopAuto);return}
-  if(q.w==='t')speak(q.t,()=>auto&&advance());
-  else listen(idx,()=>{if(!auto)return;if(idx>=steps().length-1){stopAuto();return}setTimeout(()=>auto&&advance(),1800)});
+  if(q.w==='t')speak(q.t,auto?()=>{if(auto)advance()}:undefined);
+  else if(auto)listen(idx);
 }
-function stopAuto(){auto=false;if(synth)synth.cancel();const b=document.getElementById('voice');if(b)b.textContent='🎙️ '+x('Sprachmodus starten','Start voice mode');const m=document.getElementById('vmsg');if(m)m.textContent=''}
+function stopAuto(){auto=false;stopRec();recI=-1;spk++;if(synth)synth.cancel();const b=document.getElementById('voice');if(b)b.textContent='🎙️ '+x('Sprachmodus starten','Start voice mode');const m=document.getElementById('vmsg');if(m)m.textContent=''}
 document.getElementById('voice').onclick=()=>{
-  if(auto){stopAuto();return}
-  idx=0;shown={};res={};auto=true;render();
+  if(auto){stopAuto();render();return}
+  idx=0;shown={};res={};auto=true;
   document.getElementById('voice').textContent='⏹ '+x('Stopp','Stop');
-  document.getElementById('vmsg').textContent=x('Freisprechen: Turm spricht, du antwortest per Mikrofon.','Hands-free: tower speaks, you answer by microphone.');
-  listen(0,()=>{if(auto)setTimeout(()=>auto&&advance(),1800)});
+  document.getElementById('vmsg').textContent=x('Freisprechen: Turm spricht, du antwortest. „Weiter“ tippen, wenn du fertig bist.','Hands-free: tower speaks, you answer. Tap Next when you are done.');
+  listen(0);
 };
 const tg=(sel,key,fn)=>document.querySelectorAll(sel).forEach(b=>b.onclick=()=>{fn(b.dataset[key]);
   document.querySelectorAll(sel).forEach(y=>y.classList.toggle('on',y===b));rst()});
 tg('#lang [data-v]','v',v=>lang=v);tg('#lang [data-r]','r',v=>rules=v);tg('#tabs button','m',v=>mode=v);
 document.getElementById('new').onclick=gen;
-document.getElementById('next').onclick=()=>{stopAuto();advance()};
+document.getElementById('next').onclick=()=>advance();
 document.getElementById('all').onclick=()=>{idx=steps().length-1;shown.all=1;render()};
 document.getElementById('reset').onclick=rst;
 gen();
