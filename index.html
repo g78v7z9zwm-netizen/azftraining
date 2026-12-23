@@ -210,7 +210,7 @@ function render(){
   st.slice(0,idx+1).forEach((q,i)=>{
     const d=document.createElement('div');d.className='step '+(q.w==='t'?'t':'pl');
     const bt=(t,fn)=>{const b=document.createElement('button');b.textContent=t;b.onclick=fn;d.appendChild(b)};
-    if(q.w==='t'){const vis=shown['t'+i]||shown.all;d.innerHTML=`<div class="who">${x('Turm / Station sagt','Tower / station says')}</div><div class="${vis?'':'hint'}">${vis?q.t:x('🔊 Nur Ton. Zum Mitlesen Text anzeigen.','🔊 Audio only. Show the text to read along.')}</div>`;bt('🔊 '+x('Wiederholen','Repeat'),()=>speak(q.t));if(!vis)bt('👁 '+x('Text anzeigen','Show text'),()=>{shown['t'+i]=1;render()})}
+    if(q.w==='t'){const vis=shown['t'+i]||shown.all;d.innerHTML=`<div class="who">${x('Turm / Station sagt','Tower / station says')}</div><div class="${vis?'':'hint'}">${vis?q.t:x('🔊 Nur Ton. Zum Mitlesen Text anzeigen.','🔊 Audio only. Show the text to read along.')}</div>`;bt('🔊 '+x('Wiederholen','Repeat'),()=>speak(q.t));if(!vis)bt('👁 '+x('Text anzeigen','Show text'),()=>{shown['t'+i]=1;render()});if(noSnd&&i===idx){const h=document.createElement('div');h.className='hint';h.style.marginTop='6px';h.textContent=x('Kein Ton? Tippe auf „Wiederholen“. Schalte am iPhone den Stummmodus aus und stelle die Lautstärke hoch.','No sound? Tap Repeat. On iPhone, turn silent mode off and the volume up.');d.appendChild(h)}}
     else{d.innerHTML=`<div class="who">${x('Deine Meldung','Your transmission')}</div><div>${q.c}</div>`;
       if(shown[i]||shown.all){const p=document.createElement('div');p.className='sol';p.textContent=q.t;d.appendChild(p)}
       else bt(x('Lösung zeigen','Show answer'),()=>{shown[i]=1;render()});
@@ -290,14 +290,36 @@ function check(said,sol){
   return {v:wrong.length?'r':unk.length?'u':'g',wrong,unk};
 }
 const synth=window.speechSynthesis,SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1;
+let recEnd=null,utt=null,noSnd=false;
+/* iPhone: Ton-Modus umschalten, soweit Safari das anbietet */
+const audio=m=>{if(IOS)try{navigator.audioSession.type=m}catch(e){}};
+/* iPhone: Sprachausgabe beim ersten Antippen freischalten */
+if(IOS&&synth)addEventListener('click',()=>{const u=new SpeechSynthesisUtterance(' ');u.volume=0;synth.speak(u)},{once:true,capture:true});
 function speak(t,cb){
-  if(!synth){cb&&cb();return}
-  synth.cancel();const id=++spk;
+  if(!synth){noSnd=true;render();return}
+  const id=++spk,busy=synth.speaking||synth.pending;
+  if(busy||!IOS)synth.cancel();
   let v=t.replace(/\bQNH\b/g,'Q N H').replace(/\bILS\b/g,'I L S');
   if(lang==='en')v=v.replace(/\bwun\b/g,'one').replace(/\btree\b/g,'three').replace(/\bfife\b/g,'five').replace(/\bniner\b/g,'nine').replace(/\bfower\b/g,'four').replace(/\btoo\b/g,'two');
-  const u=new SpeechSynthesisUtterance(v);u.lang=lang==='de'?'de-DE':'en-GB';u.rate=.95;
-  if(cb){u.onend=()=>{if(id===spk)cb()};u.onerror=u.onend}
-  synth.speak(u);
+  const want=lang==='de'?'de-DE':'en-GB';
+  const go=n=>{
+    if(id!==spk)return;
+    audio('playback');
+    const u=utt=new SpeechSynthesisUtterance(v);let ok=false;
+    u.lang=want;u.rate=.95;
+    const vs=synth.getVoices(),vo=vs.find(o=>o.lang.replace('_','-')===want&&o.localService)||vs.find(o=>o.lang.replace('_','-')===want);
+    if(IOS&&vo)u.voice=vo;
+    const fail=()=>{if(id!==spk||ok||u!==utt)return;synth.cancel();if(n<1)setTimeout(()=>go(n+1),300);else{noSnd=true;render()}};
+    u.onstart=()=>{ok=true;if(noSnd){noSnd=false;render()}};
+    u.onend=()=>{if(u!==utt||id!==spk)return;ok=true;if(cb)cb()};
+    u.onerror=()=>{if(ok){if(id===spk&&u===utt&&cb)cb()}else fail()};
+    synth.resume();synth.speak(u);setTimeout(fail,4000);
+  };
+  /* erst sprechen, wenn das Mikrofon wirklich zu ist */
+  if(recEnd)Promise.race([recEnd,new Promise(r=>setTimeout(r,1500))]).then(()=>setTimeout(()=>go(0),IOS?350:0));
+  else if(IOS&&busy)setTimeout(()=>go(0),150);
+  else go(0);
 }
 function setRes(i,h){res[i]=h;const e=document.getElementById('res'+i);if(e)e.innerHTML=h}
 let spk=0,rec=null,heard='',base='',recI=-1;
@@ -312,7 +334,7 @@ const DERR={not_granted:['Das Mikrofon ist für diese Seite nicht erlaubt. Prüf
  unavailable:['Claudes Spracheingabe ist hier nicht verfügbar. Nutze das Textfeld.','Claude dictation is not available here. Use the text field.']};
 function stopRec(){
   if(cur){cur=null;recI=-1;D.stop().catch(()=>{})}
-  if(rec){const r=rec;rec=null;r.onend=null;try{r.stop()}catch(e){}}
+  if(rec){const r=rec;rec=null;r.onresult=r.onerror=null;const p=recEnd=new Promise(ok=>{r.onend=()=>{if(recEnd===p)recEnd=null;ok()}});setTimeout(()=>r.onend(),1500);try{r.abort()}catch(e){r.onend()}}
 }
 function finishRec(){
   if(recI<0)return;const i=recI,ep=epoch;
@@ -340,6 +362,7 @@ function listen(i){
       res[i]=x(m[0],m[1]);render()});
     res[i]=LISTEN();render();return}
   if(!SR){setRes(i,x('Hier gibt es keine Spracheingabe. Nutze das Textfeld.','No voice input here. Use the text field.'));stopAuto();return}
+  audio('auto');
   const r=new SR();r.lang=lang==='de'?'de-DE':'en-GB';r.continuous=true;r.interimResults=true;
   heard='';base='';recI=i;rec=r;
   r.onresult=e=>{let t='';for(let k=0;k<e.results.length;k++)t+=e.results[k][0].transcript+' ';heard=base+t;setRes(i,LISTEN()+'<br>'+esc(heard))};
